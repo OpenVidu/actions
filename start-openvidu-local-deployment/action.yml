@@ -178,7 +178,26 @@ runs:
             yq e -i '.services.openvidu.environment += ["MEDIASOUP_WORKER_BIN='${MEDIASOUP_WORKER_BIN:-}'"]' docker-compose.yaml
           fi
         fi
-        docker compose down -v
+        # The deployment's containers, volumes and ports have fixed names: a runner hosts one deployment at a
+        # time. One whose OpenVidu server is running is in use, and this job fails rather than destroy it.
+        server=$(yq e '.services.openvidu.container_name' docker-compose.yaml)
+        if [ -n "$(docker ps -q --filter "name=^/${server}\$")" ]; then
+          echo "::error::An OpenVidu deployment is already running on this runner, and this job does not stop it:"
+          docker ps --filter "name=^/${server}\$" \
+            --format '  {{.Names}} (Compose project "{{.Label "com.docker.compose.project"}}" in {{.Label "com.docker.compose.project.working_dir"}})'
+          exit 1
+        fi
+        # Any other container with one of the deployment's names is a remnant of an earlier job, which would make
+        # `docker compose up` fail with a name conflict and keep the deployment's volumes in use.
+        container_names=$(yq e '.services[].container_name | select(. != null)' docker-compose.yaml | paste -sd'|' -)
+        remnants=$(docker ps -aq --filter "name=^/(${container_names})\$")
+        if [ -n "$remnants" ]; then
+          echo "Removing the containers an earlier job left on the runner:"
+          docker ps -a --filter "name=^/(${container_names})\$" \
+            --format '  {{.Names}} ({{.Status}}, Compose project "{{.Label "com.docker.compose.project"}}")'
+          docker rm -f -v $remnants
+        fi
+        docker compose down -v --remove-orphans
         docker compose pull --ignore-pull-failures
 
     - name: Run OpenVidu Local Deployment
