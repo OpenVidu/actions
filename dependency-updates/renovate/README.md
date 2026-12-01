@@ -49,6 +49,10 @@ What the repository adds in its own configuration:
 - **`enabledManagers`** and, in a repository with code Renovate must not touch, `includePaths`.
   `config:recommended` skips every `**/test/**` and `**/tests/**` path: a repository with
   dependencies there sets its own `ignorePaths`.
+- **`constraints`**, where a lock file is installed by an older package manager than the newest
+  one (`constraints: { node: "^22", npm: "^10" }`, in a rule when it is for one branch only).
+  Renovate writes lock files with the newest version otherwise, and `npm ci` of an older npm
+  may refuse them.
 - **Rules of its own**, after the ones of the preset, so they win: what must not be merged
   automatically (`automerge: false`, in a group of its own so it does not hold the automerged
   pull request back), what goes together, and what is pinned by hand.
@@ -59,7 +63,7 @@ What the repository needs besides the configuration:
   and again whenever CI passes on one of its branches, so a green pull request is merged right
   away. The preset keeps its `renovate-version` up to date.
 - **CI on Renovate's branches** (`renovate/**`). Renovate only merges a pull request whose
-  checks pass, and a pull request with no checks is merged right away.
+  checks pass: one with no checks at all stays open.
 - **A token** with read and write access to Contents, Pull requests, Issues, Workflows and
   Commit statuses on the repository. With a fine-grained token, the CI of a private repository
   also publishes its result as a commit status: such a token cannot read check runs there.
