@@ -13,4 +13,6 @@ runs:
       run: echo "SAFE_CHAIN_MINIMUM_PACKAGE_AGE_HOURS=${{ inputs.minimum-package-age-hours }}" >> $GITHUB_ENV
     - name: Install safe-chain
       shell: bash
-      run: curl -fsSL https://github.com/AikidoSec/safe-chain/releases/latest/download/install-safe-chain.sh | sh -s -- --ci
+      # The download fails now and then (curl: HTTP 618); with the shell's pipefail, a download
+      # that fails every retry still fails the step instead of piping an empty script to sh.
+      run: curl -fsSL --retry 5 --retry-all-errors https://github.com/AikidoSec/safe-chain/releases/latest/download/install-safe-chain.sh | sh -s -- --ci
