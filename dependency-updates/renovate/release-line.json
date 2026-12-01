@@ -1,0 +1,62 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Rules for release/X.Y branches, on top of grouped.json: they get what a patch release may ship, patch and digest updates only. For repositories that name a release branch in baseBranchPatterns.",
+  "packageRules": [
+    {
+      "description": "Release branches get what a patch release may ship. Minor and patch are looked up apart: otherwise a dependency with both available is only offered its minor, which the next rule turns off.",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "separateMinorPatch": true
+    },
+    {
+      "description": "No minor or major version enters a release branch.",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "golang.org/x modules are 0.x versions: their security fixes are minor versions.",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "golang.org/x/**"
+      ],
+      "separateMinorPatch": false
+    },
+    {
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "golang.org/x/**"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "enabled": true
+    },
+    {
+      "description": "A release branch only updates what the release ships, not its GitHub Actions.",
+      "matchBaseBranches": [
+        "/^release\\//"
+      ],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "enabled": false
+    }
+  ]
+}
