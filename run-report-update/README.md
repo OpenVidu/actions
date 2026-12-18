@@ -1,8 +1,7 @@
 # `run-report-update` — the generic half of every report update
 
-This action implements **report updates**, one of the two kinds of
-[AI Automation](../docs/ai-automations.md) in this repository. (The other kind, dependency updates,
-is built on Renovate and does not use this action.) It runs a **runbook** (a `prompt.md` under
+This action implements **report updates**, the kind of
+[AI Automation](../docs/ai-automations.md) that this repository hosts. It runs a **runbook** (a `prompt.md` under
 `report-updates/<report-name>/`, in whichever repository owns the automation) through Claude Code with nobody
 watching, and takes care of everything that is the same for every report update, in every
 repository:

@@ -1,14 +1,16 @@
-# AI Automations: what we need, and how each need is solved
+# AI Automations: what we need, and how it is solved
 
-This document explains **why** this repository hosts **AI Automations**, describes the two
-kinds we run, and points you at the right guide for the one you care about.
+This document explains **why** this repository hosts **AI Automations**, and points you at
+the guide.
 
-Both are AI Automations: recurring work, running unattended, delivered through git. They are
-named after what they keep up to date, and they differ in what they require and in how they
-are built:
+An AI Automation is recurring work, running unattended, delivered through git. The kind that
+lives here is named after what it keeps up to date:
 
 - **[Report updates](./report-updates.md)** - keep a *document* up to date.
-- **[Dependency updates](./dependency-updates.md)** - keep a repository's *dependencies* up to date.
+
+Dependency updates are not built here: the central dependency automation of OpenVidu keeps
+the dependencies of every repository current. Section 4 explains why they are built
+differently.
 
 ---
 
@@ -54,8 +56,8 @@ repeating it.
 
 ## 3. What any solution here has to satisfy
 
-These constraints apply to both kinds of AI Automation, and explain most of the design
-decisions in the two guides:
+These constraints apply to every AI Automation, and explain most of the design decisions in
+its guide:
 
 | Requirement | Consequence |
 | --- | --- |
@@ -67,26 +69,9 @@ decisions in the two guides:
 | Everything already runs on GitHub Actions | That is where these run too - no new scheduler, no new platform |
 | Shared machinery must not be copy-pasted per repository | It lives here, in `OpenVidu/actions`, and is referenced |
 
-## 4. Two kinds of AI Automation, two different solutions
+## 4. Why dependency updates are built differently
 
-Both are AI Automations - an agent doing recurring work with nobody watching - but they are
-built very differently, and the reason is worth understanding before picking one.
-
-| | **Report updates** | **Dependency updates** |
-| --- | --- | --- |
-| Goal | Keep a document up to date | Keep dependencies current |
-| What starts it | A cron | A cron (Renovate), then a **failing CI run** |
-| Who does the bulk of the work | The agent does the whole job | Renovate does detection and the version bump |
-| When the AI is involved | Every run | **Only when CI turns red** |
-| What decides "this is correct" | A human reviewing the report | The repository's existing CI |
-| How the result is delivered | Commit to `main`, or a PR, plus a Slack report | A pull request, plus a comment on it |
-| Shared machinery | [`run-report-update`](../run-report-update/README.md) composite action + [execution contract](../run-report-update/AGENT_CONTRACT.md) | Renovate preset + two reusable workflows + the AI fixer |
-| Per-repository cost | A `prompt.md` runbook per automation | Three identical files, never edited again |
-| Guide | [Report updates](./report-updates.md) | [Dependency updates](./dependency-updates.md) |
-
-### Why not one mechanism for both
-
-Because the two problems have different shapes.
+Keeping dependencies current is recurring work too, but the problem has a different shape.
 
 A **report update** has no oracle. Nothing can tell you whether this week's competitive
 analysis is right except a person reading it, and what it should do is different every time -
@@ -95,17 +80,15 @@ automation, as a runbook, and the AI does the whole job on every run.
 
 A **dependency update** has an oracle you already own: **CI**. And detection - "is there a
 newer version of this?" - is a solved problem that a deterministic tool does better and more
-cheaply than an agent. So the AI is not needed for the whole job, only for the **residue**: the
-breaking change that turns CI red and that no tool can adapt your code to. Running an agent
-over the whole dependency job would reimplement Renovate badly and spend tokens on work that
-does not need judgement.
+cheaply than an agent. Running an agent over the whole dependency job would reimplement
+Renovate badly and spend tokens on work that does not need judgement. So dependency updates
+are left to Renovate and to the CI of each repository, in the central dependency automation
+of OpenVidu, and are not built here.
 
 The rule of thumb: **give the deterministic part to a deterministic tool, and spend the
 agent on the part that genuinely needs judgement.**
 
-## 5. How each one works, in one paragraph
-
-### Report updates
+## 5. How it works, in one paragraph
 
 A scheduled workflow runs Claude Code unattended inside a GitHub Actions job. The prompt it
 receives is the [execution contract](../run-report-update/AGENT_CONTRACT.md) - generic, identical for
@@ -118,30 +101,13 @@ one ~20-line workflow.
 
 **→ [Report updates](./report-updates.md)**
 
-### Dependency updates
-
-Renovate runs weekly in each repository, detects new versions of everything - manifests,
-Docker images, base images, tool versions pinned in `ENV` lines, GitHub Actions - bumps them
-and opens a pull request. The repository's existing CI runs against that PR, untouched. If
-it passes, a human reviews and merges; nothing else happens. If it fails, a `workflow_run`
-trigger wakes the AI fixer, which reads the failure logs and the update diff, works out how
-CI runs by reading the workflow files, adapts the **application code** to the breaking
-change, and pushes a fix that re-triggers CI. It retries a bounded number of times, then
-marks the PR as draft with a `needs-human` label. It never edits tests, manifests or
-lockfiles.
-
-**→ [Dependency updates](./dependency-updates.md)**
-
 ## 6. What lives in this repository
 
 | Path | What it is |
 | --- | --- |
 | [`run-report-update/`](../run-report-update/) | Composite action + execution contract for report updates |
-| [`.github/workflows/renovate-run.yml`](../.github/workflows/renovate-run.yml) | Reusable workflow: how Renovate is invoked, including its command allowlist |
-| [`.github/workflows/renovate-ai-fix.yml`](../.github/workflows/renovate-ai-fix.yml) | Reusable workflow: the AI fixer - prompt, log collection, retry counter |
-| [`dependency-updates/`](../dependency-updates/) | Everything else for dependency updates: the Renovate policy and migration catalog, the three identical files deployed into each managed repository, and the SHA-pinning / secret-rollout / mass-deployment scripts |
-| [`docs/`](./) | This document and the two guides |
+| [`docs/`](./) | This document and the guide |
 
-Everything that evolves lives here. The files deployed into each managed repository are
-deliberately inert wrappers, so that changing how any of this behaves never means touching
-dozens of repositories.
+Everything that evolves lives here. The workflow that each repository adds is a thin wrapper
+around the action, so that changing how report updates behave never means touching every
+repository that runs one.
