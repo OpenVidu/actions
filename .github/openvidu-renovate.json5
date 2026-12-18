@@ -19,11 +19,28 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
 
+  customManagers: [
+    {
+      customType: "regex",
+      description: "yq, which start-openvidu-local-deployment downloads",
+      managerFilePatterns: ["/^start-openvidu-local-deployment/action\\.yml$/"],
+      matchStrings: ["mikefarah/yq/releases/download/v(?<currentValue>[^/]+)/"],
+      depNameTemplate: "mikefarah/yq",
+      datasourceTemplate: "github-releases",
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+  ],
+
   packageRules: [
     // --- Type 3 ---------------------------------------------------------------------------
     {
       description: "The actions that the composite actions use, and their Node.js and Python",
       matchManagers: ["github-actions"],
+      dependencyDashboardCategory: "3 development",
+    },
+    {
+      description: "yq, which start-openvidu-local-deployment downloads",
+      matchDepNames: ["mikefarah/yq"],
       dependencyDashboardCategory: "3 development",
     },
     {
