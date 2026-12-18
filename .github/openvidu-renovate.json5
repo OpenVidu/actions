@@ -51,14 +51,5 @@
       matchDepTypes: ["github-runner"],
       enabled: false,
     },
-    {
-      // docs/dependency-updates.md. The central automation replaces it.
-      description: "Workflows of the per-repository Renovate design, never deployed",
-      matchFileNames: [
-        ".github/workflows/renovate-run.yml",
-        ".github/workflows/renovate-ai-fix.yml",
-      ],
-      enabled: false,
-    },
   ],
 }
