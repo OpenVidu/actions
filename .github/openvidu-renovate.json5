@@ -1,0 +1,72 @@
+// Dependencies of OpenVidu/actions: which ones are updated, and how.
+//
+// The central dependency automation of OpenVidu runs Renovate with this file. The Renovate and
+// Dependabot apps of GitHub do not read it. Every dependency has one of these types, in
+// `dependencyDashboardCategory`:
+//
+//   1 production    ends inside an artifact that OpenVidu ships. None here: the actions run in
+//                   OpenVidu's own CI
+//   2 manual        new versions are only reported: a person starts the update
+//   3 development   everything else. New versions are merged on their own when the tests pass
+//
+// This repository has no CI of its own: the repositories that use an action test it, once a
+// release of this repository reaches them.
+//
+// Major versions are only reported, whatever the type. A dependency that matches no rule has
+// no type, and the automation reports it.
+//
+// The last rule that matches a dependency wins.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+
+  customManagers: [
+    {
+      customType: "regex",
+      description: "yq, which start-openvidu-local-deployment downloads",
+      managerFilePatterns: ["/^start-openvidu-local-deployment/action\\.yml$/"],
+      matchStrings: ["mikefarah/yq/releases/download/v(?<currentValue>[^/]+)/"],
+      depNameTemplate: "mikefarah/yq",
+      datasourceTemplate: "github-releases",
+      extractVersionTemplate: "^v(?<version>.+)$",
+    },
+  ],
+
+  packageRules: [
+    // --- Type 3 ---------------------------------------------------------------------------
+    {
+      description: "The actions that the composite actions use, and their Node.js and Python",
+      matchManagers: ["github-actions"],
+      dependencyDashboardCategory: "3 development",
+    },
+    {
+      description: "yq, which start-openvidu-local-deployment downloads",
+      matchDepNames: ["mikefarah/yq"],
+      dependencyDashboardCategory: "3 development",
+    },
+    {
+      description: "Our own actions do not wait the days that a new version of others waits",
+      matchDepNames: ["OpenVidu/actions"],
+      minimumReleaseAge: null,
+    },
+
+    // --- Type 2 ---------------------------------------------------------------------------
+    {
+      // start-aws-runner and stop-aws-runner. Only a run that starts an EC2 machine tests them:
+      // releases, and the test suites that need such a machine.
+      description: "They start and stop the EC2 runners, with the AWS credentials",
+      matchDepNames: [
+        "aws-actions/configure-aws-credentials",
+        "machulav/ec2-github-runner",
+      ],
+      dependencyDashboardCategory: "2 manual",
+      dependencyDashboardApproval: true,
+    },
+
+    // --- Not updated here -----------------------------------------------------------------
+    {
+      description: "Labels of the GitHub runners, changed by hand",
+      matchDepTypes: ["github-runner"],
+      enabled: false,
+    },
+  ],
+}
