@@ -1,9 +1,9 @@
 # Report updates - create and schedule one
 
-> A **report update** is one of the two kinds of [AI Automation](./ai-automations.md) in this
-> repository: a scheduled agent run that keeps a *document* up to date. The other kind,
-> [dependency updates](./dependency-updates.md), keeps a repository's *dependencies* up to
-> date and is built quite differently - same idea, different requirements and implementation.
+> A **report update** is the kind of [AI Automation](./ai-automations.md) that this
+> repository hosts: a scheduled agent run that keeps a *document* up to date. Dependency
+> updates are built differently, and not here
+> ([why](./ai-automations.md#4-why-dependency-updates-are-built-differently)).
 >
 > Concrete steps to create a report update (interactive phase) and then schedule it so it
 > runs on its own, every day/week/month, with nobody launching it by hand. Follow this guide
@@ -14,7 +14,7 @@
 > git/GitHub (clone, commit, open a Pull Request). **It assumes no prior knowledge of
 > GitHub Actions** - every concept is explained the first time it appears.
 >
-> Context and the reasoning behind both kinds: [AI Automations](./ai-automations.md).
+> Context and the reasoning behind it: [AI Automations](./ai-automations.md).
 
 ---
 
@@ -443,19 +443,16 @@ workflow** (Step 8, ticking **force** if it already ran today).
 
 ## Frequently asked questions
 
-**Does this guide cover dependency updates?** No. Dependency updates are the other kind of
-[AI Automation](./ai-automations.md): they are handled by a different pipeline - Renovate
-plus an AI fixer that only intervenes when CI turns red - and are documented in
-[Dependency updates](./dependency-updates.md). This guide is for the kind that keeps a
-document up to date.
+**Does this guide cover dependency updates?** No. The central dependency automation of
+OpenVidu handles them, with Renovate and the CI of each repository, outside this repository
+([why](./ai-automations.md#4-why-dependency-updates-are-built-differently)). This guide is
+for keeping a document up to date.
 
 **Do I have to create the secrets in every new repository?** For **private** repositories,
 yes, every time. OpenVidu is on the GitHub Free plan, and on that plan organisation secrets
 are not accessible from private repositories - they arrive empty, with no error, so
 centralising them there is not an option. Only **public** repositories can inherit them from
 the organisation. Moving the organisation to Team or Enterprise would lift the restriction.
-The dependency-update pipeline hits exactly the same wall, for the same reason - see
-[Why per-repo secrets](./dependency-updates.md#why-per-repo-secrets).
 
 **Can I have several tasks in the same repository?** Yes: each one is a different
 `report-updates/<report-name>/` folder and a different `.github/workflows/report-update-<report-name>.yml` file; the

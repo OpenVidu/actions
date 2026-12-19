@@ -5,7 +5,7 @@ Automate your OpenVidu workflows in GitHub Actions
 This repository hosts two things:
 
 * **Composite actions**: used across OpenVidu's CI — [listed below](#actions)
-* **AI Automations**: Shared machinery for unattended agent work, in two kinds — **report updates**, which keep markdown documents up to date, and **dependency updates**, which keep software dependencies current ([know more](./docs/ai-automations.md)).
+* **AI Automations**: Shared machinery for unattended agent work: **report updates**, which keep markdown documents up to date ([know more](./docs/ai-automations.md)).
 
 ## Actions
 
