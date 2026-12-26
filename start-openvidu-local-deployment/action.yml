@@ -17,14 +17,6 @@ inputs:
     description: 'RTC engine to use. Only takes effect if openvidu-edition == "pro". Must be one of "pion" or "mediasoup"'
     default: "mediasoup"
     required: false
-  mediasoup-worker-bin:
-    description: 'Path to the mediasoup-worker binary. Only takes effect if openvidu-edition == "pro" && rtc-engine == "mediasoup". If provided, ref-openvidu-pro-mediasoup will be ignored. This is useful to avoid setting up the mediasoup-worker binary twice if action setup-mediasoup-worker has already been called before'
-    required: false
-    default: ""
-  ref-openvidu-pro-mediasoup:
-    description: 'If mediasoup-worker-bin is not provided, branch, tag or commit SHA to checkout in repository OpenVidu/openvidu-pro-mediasoup. Only takes effect if openvidu-edition == \"pro\" && rtc-engine == \"mediasoup\". If "default" mediasoup-worker binary will not be compiled: artifact from latest release of OpenVidu/openvidu-pro-mediasoup will be used'
-    required: false
-    default: "default"
   egress-pro:
     description: 'Run openvidu/egress-pro instead of openvidu/egress, keeping the egress tag (main by default, or the one set in tags-openvidu-local-deployment). Only takes effect if openvidu-edition == "pro". egress-pro carries the Pro-only egress features (AV1 Track Egress, Participant Passthrough Egress) and exits at startup without a valid OpenVidu PRO license, so openvidu-pro-license is required'
     required: false
@@ -40,9 +32,6 @@ inputs:
   tags-openvidu-local-deployment:
     description: "JSON object with tags for overwriting values in the docker-compose.yaml services of the openvidu-local-deployment (https://github.com/OpenVidu/openvidu-local-deployment/blob/main/pro/docker-compose.yaml).\nExample: {\"caddy-proxy\": \"main\", \"redis\": \"7.4.2-alpine\", \"minio\": \"2025.2.7-debian-12-r0\", \"mongo\": \"8.0.4\", \"dashboard\": \"main\", \"ingress\": \"main\", \"egress\": \"v1.9.0\", \"default-app\": \"main-demo\", \"openvidu-v2compatibility\": \"main\", \"operator\": \"main\"}"
     required: false
-  github-token:
-    description: 'GitHub token to access private repositories. Only required if openvidu-edition == "pro" && rtc-engine == "mediasoup" && ref-openvidu-pro-mediasoup != "default"'
-    required: false
   pre_startup_commands:
     description: "Commands to execute before starting the deployment. The path is the same as the docker-compose.yaml file"
     required: false
@@ -57,15 +46,6 @@ runs:
         repository: OpenVidu/openvidu-local-deployment
         ref: ${{ inputs.ref-openvidu-local-deployment }}
         path: openvidu-local-deployment
-
-    - name: Checkout OpenVidu/openvidu-pro-mediasoup
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      if: ${{ inputs.openvidu-edition == 'pro' && inputs.rtc-engine == 'mediasoup' && inputs.ref-openvidu-pro-mediasoup != 'default' && inputs.mediasoup-worker-bin == '' }}
-      with:
-        repository: OpenVidu/openvidu-pro-mediasoup
-        ref: ${{ inputs.ref-openvidu-pro-mediasoup }}
-        path: openvidu-pro-mediasoup
-        token: ${{ inputs.github-token }}
 
     - name: Install required packages
       shell: bash
@@ -87,14 +67,6 @@ runs:
         apt_get update
         apt_get install -y build-essential jq
         sudo wget https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_$(dpkg --print-architecture) -O /usr/bin/yq && sudo chmod +x /usr/bin/yq
-
-    - name: Setup mediasoup-worker
-      if: ${{ inputs.openvidu-edition == 'pro' && inputs.rtc-engine == 'mediasoup' && inputs.mediasoup-worker-bin == '' }}
-      id: setup-mediasoup-worker
-      uses: OpenVidu/actions/setup-mediasoup-worker@ab83f2051f75bfd39f9c89f397bccbb0ebe8aff1 # v1.0.28
-      with:
-        ref-openvidu-pro-mediasoup: ${{ inputs.ref-openvidu-pro-mediasoup }}
-        github-token: ${{ inputs.github-token }}
 
       # This step dynamically iterates over the JSON keys from `tags-openvidu-local-deployment`
       # and updates the corresponding service image tags in the docker-compose.yaml.
@@ -168,15 +140,10 @@ runs:
     - name: Configure OpenVidu Local Deployment
       shell: bash
       working-directory: ./openvidu-local-deployment/${{ inputs.openvidu-edition }}
-      env:
-        MEDIASOUP_WORKER_BIN: ${{ inputs.mediasoup-worker-bin || steps.setup-mediasoup-worker.outputs.MEDIASOUP_WORKER_BIN }}
       run: |
         if [ "${{ inputs.openvidu-edition }}" = "pro" ]; then
           yq e -i '.openvidu.rtc.engine = "${{ inputs.rtc-engine }}"' livekit.yaml
           yq e -i '.openvidu.rtc.engine = "${{ inputs.rtc-engine }}"' ingress.yaml
-          if [ "${{ inputs.rtc-engine }}" = "mediasoup" ]; then
-            yq e -i '.services.openvidu.environment += ["MEDIASOUP_WORKER_BIN='${MEDIASOUP_WORKER_BIN:-}'"]' docker-compose.yaml
-          fi
         fi
         # The deployment's containers, volumes and ports have fixed names: a runner hosts one deployment at a
         # time. One whose OpenVidu server is running is in use, and this job fails rather than destroy it.
@@ -198,6 +165,9 @@ runs:
           docker rm -f -v $remnants
         fi
         docker compose down -v --remove-orphans
+        # The server always comes from Docker Hub: with a tag that is not there, or without a connection, the job
+        # fails instead of testing an older image that the runner still has. Any other image can be a local one.
+        docker compose pull openvidu
         docker compose pull --ignore-pull-failures
 
     - name: Run OpenVidu Local Deployment
@@ -274,3 +244,14 @@ runs:
           digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}' 2>/dev/null | cut -d'@' -f2)
           printf "%-30s %-40s %-20s %s\n" "$name" "$image" "$status" "${digest:-N/A}"
         done
+
+    - name: Say which OpenVidu server this is
+      shell: bash
+      working-directory: ./openvidu-local-deployment/${{ inputs.openvidu-edition }}
+      run: |
+        image=$(yq e '.services.openvidu.image' docker-compose.yaml)
+        docker image inspect "$image" | jq -r --arg image "$image" '.[0]
+          | "OpenVidu server: `\($image)`, built on \(.Created[:16] | sub("T"; " ")) UTC"
+          + (.Config.Labels["org.opencontainers.image.revision"] | if . then " from commit `\(.)`" else "" end)
+          + (.Config.Labels["io.openvidu.mediasoup-worker"] | if . then ", mediasoup-worker `\(.)`" else "" end)
+          + "  \n`\(.RepoDigests[0])`"' | tee -a "$GITHUB_STEP_SUMMARY"
