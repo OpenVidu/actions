@@ -64,3 +64,4 @@ steps:
 - The image of the OpenVidu server has to be in Docker Hub: use the key `openvidu` of `tags-openvidu-local-deployment` to test another tag than `main`, such as `{"openvidu": "test-1234"}`. The action fails if it cannot pull it. The image brings its own mediasoup-worker.
 - The images of the other services can also be local ones, built before by the same job.
 - With `egress-pro: "true"`, the license goes to the deployment's `.env` file and reaches the egress container as `OPENVIDU_PRO_LICENSE` (and `OPENVIDU_PRO_LICENSE_API`), which egress-pro reads before its config file. If the deployment does not become ready, the action prints the containers and the last lines of the egress log, where a license failure shows.
+- Redis keeps its data in memory only (the deployment's own setting writes every change to disk). With a busy disk Redis stops answering for seconds, which made tests fail now and then. So its data is lost when its container restarts.

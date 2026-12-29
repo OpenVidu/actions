@@ -97,6 +97,15 @@ runs:
           update_service_tag "$service" "$tag"
         done
 
+    # Redis writes every change to disk (appendonly). When the disk of the runner is busy, it stops answering for seconds
+    # and tests that did nothing wrong fail. No test needs that data back after a restart.
+    - name: Keep the data of Redis in memory only
+      shell: bash
+      working-directory: ./openvidu-local-deployment/${{ inputs.openvidu-edition }}
+      run: |
+        sed -i 's/--appendonly yes/--appendonly no --save ""/' docker-compose.yaml
+        grep -q -- '--appendonly no --save ""' docker-compose.yaml || echo "::warning::The Redis of this deployment still writes to disk: its command has no '--appendonly yes' to replace"
+
     - name: Run pre-startup commands
       shell: bash
       working-directory: ./openvidu-local-deployment/${{ inputs.openvidu-edition }}
