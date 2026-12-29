@@ -86,8 +86,10 @@ runs:
             if yq e ".services | has(\"$service_name\")" docker-compose.yaml | grep -q "true"; then
               local current_image=$(yq e ".services.$service_name.image" docker-compose.yaml)
               local base_image=${current_image%:*}
+              # The images that are only for tests have an account of their own in Docker Hub, openvidudev
+              if [[ "$new_tag" == test-* ]]; then base_image=${base_image/#docker.io\/openvidu\//docker.io\/openvidudev\/}; fi
               yq e -i ".services.$service_name.image = \"$base_image:$new_tag\"" docker-compose.yaml
-              echo "Updated service '$service_name' to tag '$new_tag'"
+              echo "Updated service '$service_name' to image '$base_image:$new_tag'"
             else
               echo "Service '$service_name' not found in docker-compose.yaml, skipping"
             fi
